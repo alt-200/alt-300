@@ -129,7 +129,7 @@ EOF
 ```
 
 ```bash
-echo "192.168.100.1/27" > /etc/net/ifaces/ens2.100/ipv4address
+echo "192.168.100.1/32" > /etc/net/ifaces/ens2.100/ipv4address
 ```
 
 ```bash
@@ -145,7 +145,7 @@ EOF
 ```
 
 ```bash
-echo "192.168.200.65/28" > /etc/net/ifaces/ens2.200/ipv4address
+echo "192.168.200.1/16" > /etc/net/ifaces/ens2.200/ipv4address
 ```
 
 ```bash
@@ -161,7 +161,7 @@ EOF
 ```
 
 ```bash
-echo "192.168.99.89/29" > /etc/net/ifaces/ens2.999/ipv4address
+echo "192.168.99.1/8" > /etc/net/ifaces/ens2.999/ipv4address
 ```
 
 ```bash
@@ -224,49 +224,19 @@ apt-get update && apt-get install -y iptables tzdata sudo frr dhcp-server nano
 
 ```bash
 iptables -t nat -A POSTROUTING -o ens1 -s 192.168.100.0/27 -j MASQUERADE
-```
+iptables -t nat -A POSTROUTING -o ens1 -s 192.168.200.0/28 -j MASQUERADE
+iptables -t nat -A POSTROUTING -o ens1 -s 192.168.99.0/29 -j MASQUERADE
 
-```bash
-iptables -t nat -A POSTROUTING -o ens1 -s 192.168.200.64/28 -j MASQUERADE
-```
-
-```bash
-iptables -t nat -A POSTROUTING -o ens1 -s 192.168.99.88/29 -j MASQUERADE
-```
-
-```bash
 iptables -A FORWARD -i ens2.100 -o ens1 -s 192.168.100.0/27 -j ACCEPT
-```
+iptables -A FORWARD -i ens2.200 -o ens1 -s 192.168.200.0/28 -j ACCEPT
+iptables -A FORWARD -i ens2.999 -o ens1 -s 192.168.99.0/29 -j ACCEPT
 
-```bash
-iptables -A FORWARD -i ens2.200 -o ens1 -s 192.168.200.64/28 -j ACCEPT
-```
-
-```bash
-iptables -A FORWARD -i ens2.999 -o ens1 -s 192.168.99.88/29 -j ACCEPT
-```
-
-```bash
 iptables -A FORWARD -s 192.168.0.0/16 -d 192.168.0.0/16 -j ACCEPT
-```
-
-```bash
 iptables -A FORWARD -s 10.10.10.0/30 -j ACCEPT
-```
-
-```bash
 iptables -A FORWARD -d 10.10.10.0/30 -j ACCEPT
-```
-
-```bash
 iptables -A FORWARD -m state --state RELATED,ESTABLISHED -j ACCEPT
-```
 
-```bash
 iptables-save > /etc/sysconfig/iptables
-```
-
-```bash
 systemctl enable --now iptables
 ```
 
@@ -281,33 +251,33 @@ systemctl restart frr
 
 ```bash
 vtysh -c "conf t" \
- -c "router ospf" \
- -c "ospf router-id 1.1.1.1" \
- -c "network 10.10.10.0/30 area 0" \
- -c "network 192.168.100.0/27 area 0" \
- -c "network 192.168.200.64/28 area 0" \
- -c "network 192.168.99.88/29 area 0" \
- -c "passive-interface default" \
- -c "no passive-interface gre1" \
- -c "exit" \
- -c "interface gre1" \
- -c "ip ospf authentication message-digest" \
- -c "ip ospf message-digest-key 1 md5 P@ssw0rd" \
- -c "exit" \
- -c "exit" \
- -c "wr"
+-c "router ospf" \
+-c "ospf router-id 1.1.1.1" \
+-c "network 10.10.10.0/30 area 0" \
+-c "network 192.168.100.0/32 area 0" \
+-c "network 192.168.200.0/16 area 0" \
+-c "network 192.168.99.0/8 area 0" \
+-c "passive-interface default" \
+-c "no passive-interface gre1" \
+-c "exit" \
+-c "interface gre1" \
+-c "ip ospf authentication message-digest" \
+-c "ip ospf message-digest-key 1 md5 P@ssw0rd" \
+-c "exit" \
+-c "exit" \
+-c "wr"
 ```
 
 ```bash
 cat > /etc/dhcp/dhcpd.conf << EOF
-subnet 192.168.200.64 netmask 255.255.255.240 {
-    option routers                  192.168.200.65;
-    option subnet-mask              255.255.255.240;
-    option domain-name              "au-team.irpo";
-    option domain-name-servers      192.168.100.2;
-    range dynamic-bootp 192.168.200.66 192.168.200.78;
-    default-lease-time 600;
-    max-lease-time 7200;
+subnet 192.168.200.0 netmask 255.255.255.240 {
+  option routers 192.168.200.1;
+  option subnet-mask 255.255.255.240;
+  option domain-name "au-team.irpo";
+  option domain-name-servers 192.168.100.2;
+  range dynamic-bootp 192.168.200.2 192.168.200.14;
+  default-lease-time 600;
+  max-lease-time 7200;
 }
 EOF
 ```
@@ -471,7 +441,7 @@ cat > /etc/bind/zone/db.au-team.irpo << EOF
 hq-rtr   IN  A   192.168.100.1
 br-rtr   IN  A   192.168.3.17
 hq-srv   IN  A   192.168.100.2
-hq-cli   IN  A   192.168.200.66
+hq-cli   IN  A   192.168.200.2
 br-fw    IN  A   192.168.3.1
 br-srv   IN  A   192.168.3.2
 EOF
@@ -496,7 +466,7 @@ cat > /etc/bind/zone/db.192.168.200 << EOF
         2026112101 3600 1800 604800 86400 )
     IN  NS  hq-srv.au-team.irpo.
 
-66  IN  PTR  hq-cli.au-team.irpo.
+2 IN PTR hq-cli
 EOF
 ```
 
