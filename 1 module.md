@@ -129,7 +129,7 @@ EOF
 ```
 
 ```bash
-echo "192.168.100.1/32" > /etc/net/ifaces/ens2.100/ipv4address
+echo "192.168.100.0/27 dev ens2.100" > /etc/net/ifaces/ens2.100/ipv4route
 ```
 
 ```bash
@@ -145,7 +145,7 @@ EOF
 ```
 
 ```bash
-echo "192.168.200.1/16" > /etc/net/ifaces/ens2.200/ipv4address
+echo "192.168.200.0/28 dev ens2.200" > /etc/net/ifaces/ens2.200/ipv4route
 ```
 
 ```bash
@@ -161,7 +161,7 @@ EOF
 ```
 
 ```bash
-echo "192.168.99.1/8" > /etc/net/ifaces/ens2.999/ipv4address
+echo "192.168.99.0/29 dev ens2.999" > /etc/net/ifaces/ens2.999/ipv4route
 ```
 
 ```bash
