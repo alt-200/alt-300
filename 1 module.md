@@ -1,6 +1,12 @@
 ## ISP
 
 ```bash
+nano /etc/apt/sources.list.d/alt.list
+rpm [p11] http://192.168.1.150 p11/branch/x86_64 classic 
+rpm [p11] http://192.168.1.150 p11/branch/noarch classic
+```
+
+```bash
 hostnamectl set-hostname isp.au-team.irpo; exec bash
 ```
 
@@ -9,7 +15,13 @@ timedatectl set-timezone Asia/Yekaterinburg
 ```
 
 ```bash
-mkdir -p /etc/net/ifaces/ens2 /etc/net/ifaces/ens3
+mkdir -p /etc/net/ifaces/ens1 /etc/net/ifaces/ens2 /etc/net/ifaces/ens3
+```
+```bash
+cat > /etc/net/ifaces/ens1/options << EOF
+BOOTPROTO=dhcp
+TYPE=eth
+EOF
 ```
 
 ```bash
@@ -35,7 +47,7 @@ EOF
 ```bash
 cat > /etc/NetworkManager/conf.d/unmanaged.conf << EOF
 [keyfile]
-unmanaged-devices=interface-name:ens2;interface-name:ens3
+unmanaged-devices=interface-name:ens2;interface-name:ens3;interface-name:ens1
 EOF
 ```
 
@@ -72,6 +84,12 @@ systemctl enable --now iptables
 ```
 
 ## HQ-RTR
+
+```bash
+nano /etc/apt/sources.list.d/alt.list
+rpm [p11] http://192.168.1.150 p11/branch/x86_64 classic 
+rpm [p11] http://192.168.1.150 p11/branch/noarch classic
+```
 
 ```bash
 hostnamectl set-hostname hq-rtr.au-team.irpo; exec bash
@@ -331,6 +349,12 @@ systemctl restart network
 ## HQ-SRV
 
 ```bash
+nano /etc/apt/sources.list.d/alt.list
+rpm [p11] http://192.168.1.150 p11/branch/x86_64 classic 
+rpm [p11] http://192.168.1.150 p11/branch/noarch classic
+```
+
+```bash
 hostnamectl set-hostname hq-srv.au-team.irpo; exec bash
 ```
 
@@ -546,6 +570,13 @@ systemctl restart network
 ```
 
 ## HQ-CLI
+
+```bash
+nano /etc/apt/sources.list.d/alt.list
+rpm [p11] http://192.168.1.150 p11/branch/x86_64 classic 
+rpm [p11] http://192.168.1.150 p11/branch/noarch classic
+```
+
 ```bash
 hostnamectl set-hostname hq-cli.au-team.irpo; exec bash
 ```
@@ -558,6 +589,12 @@ apt-get update && apt-get install dhcpcd
 dhcpcd
 ```
 ## BR-RTR
+
+```bash
+nano /etc/apt/sources.list.d/alt.list
+rpm [p11] http://192.168.1.150 p11/branch/x86_64 classic 
+rpm [p11] http://192.168.1.150 p11/branch/noarch classic
+```
 
 ```bash
 hostnamectl set-hostname br-rtr.au-team.irpo; exec bash
@@ -720,6 +757,12 @@ systemctl restart network
 ## BR-FW
 
 ```bash
+nano /etc/apt/sources.list.d/alt.list
+rpm [p11] http://192.168.1.150 p11/branch/x86_64 classic 
+rpm [p11] http://192.168.1.150 p11/branch/noarch classic
+```
+
+```bash
 hostnamectl set-hostname br-fw.au-team.irpo; exec bash
 ```
 ```bash
@@ -827,6 +870,12 @@ sed -i 's/nameserver 77.88.8.7/nameserver 192.168.100.2/' /etc/net/ifaces/ens1/r
 systemctl restart network
 ```
 ## BR-SRV
+
+```bash
+nano /etc/apt/sources.list.d/alt.list
+rpm [p11] http://192.168.1.150 p11/branch/x86_64 classic 
+rpm [p11] http://192.168.1.150 p11/branch/noarch classic
+```
 
 ```bash
 hostnamectl set-hostname br-srv.au-team.irpo; exec bash
