@@ -55,6 +55,7 @@ echo "172.16.2.1/28" > /etc/net/ifaces/ens3/ipv4address
 vim /etc/net/sysctl.conf
 sysctl -p 
 systemctl restart network
+reboot
 ```
 
 ```bash
@@ -73,10 +74,6 @@ iptables -A FORWARD -m state --state RELATED,ESTABLISHED -j ACCEPT
 ```bash
 iptables-save > /etc/sysconfig/iptables
 systemctl enable --now iptables
-```
-
-```bash
-reboot
 ```
 
 ---
