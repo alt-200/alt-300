@@ -486,6 +486,15 @@ echo "name_servers=127.0.0.1" > /etc/resolvconf.conf
 resolvconf -u
 systemctl restart network
 ```
+# HQ-CLI
+
+```bash
+hostnamectl set-hostname hq-cli.au-team.irpo; exec bash
+```
+
+```bash
+timedatectl set-timezone Asia/Yekaterinburg
+```
 
 # BR-RTR
 
