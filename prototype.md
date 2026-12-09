@@ -277,6 +277,7 @@ EOF
 
 ```bash
 echo 'DHCPDARGS="ens2.200"' > /etc/sysconfig/dhcpd
+systemctl restart dhcpd
 systemctl enable --now dhcpd
 ```
 
