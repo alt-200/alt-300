@@ -108,6 +108,118 @@ mkdir -p /mnt/nfs
 echo "192.168.100.2:/raid/nfs /mnt/nfs nfs defaults,_netdev 0 0" >> /etc/fstab
 mount -a
 ```
+# Настройка Ansible на BR-SRV (Модуль 2, Задание 5)
+
+## 1. Подготовка доступа по SSH на управляемых машинах
+
+На **HQ-CLI** разрешить вход пользователя `root` по паролю для первичного копирования SSH-ключа:
+
+```bash
+sed -i 's/^#PermitRootLogin.*/PermitRootLogin yes/' /etc/openssh/sshd_config
+sed -i 's/^PermitRootLogin.*/PermitRootLogin yes/' /etc/openssh/sshd_config
+systemctl enable --now sshd
+systemctl restart sshd
+```
+## 2. Установка Ansible и настройка SSH-ключей на BR-SRV
+```bash
+apt-get update && apt-get install -y ansible
+```
+```bash
+ssh-keygen -t rsa -b 2048 -f ~/.ssh/id_rsa -N ""
+```
+```bash
+ssh-copy-id -p 2027 sshuser@192.168.100.2
+ssh-copy-id root@192.168.200.2
+ssh-copy-id net_admin@192.168.100.1
+ssh-copy-id net_admin@172.16.10.1
+```
+```bash
+mkdir -p /etc/ansible
+
+cat > /etc/ansible/ansible.cfg << EOF
+[defaults]
+inventory = /etc/ansible/hosts
+host_key_checking = False
+interpreter_python = auto_silent
+deprecation_warnings = False
+
+[ssh_connection]
+transfer_method = piped
+EOF
+```
+```bash
+cat > /etc/ansible/hosts << EOF
+[servers]
+hq-srv ansible_host=192.168.100.2 ansible_port=2027 ansible_user=sshuser ansible_become=yes
+
+[clients]
+hq-cli ansible_host=192.168.200.2 ansible_port=22 ansible_user=root
+
+[routers]
+hq-rtr ansible_host=192.168.100.1 ansible_port=22 ansible_user=net_admin ansible_become=yes
+br-rtr ansible_host=172.16.10.1 ansible_port=22 ansible_user=net_admin ansible_become=yes
+EOF
+```
+# Развёртывание веб-приложения в Docker на BR-SRV (Модуль 2, Задание 6)
+
+## 1. Монтирование `Additional.iso` и копирование файлов
+
+```bash
+mkdir -p /mnt/iso /opt/testapp
+mount /dev/sr0 /mnt/iso
+cp -r /mnt/iso/docker/* /opt/testapp/
+ls -la /opt/testapp
+```
+```bash
+apt-get update && apt-get install -y docker-engine docker-compose
+```
+```bash
+systemctl enable --now docker
+```
+```bash
+docker load -i /opt/testapp/mariadb_latest.tar
+docker load -i /opt/testapp/site_latest.tar
+docker images
+```
+```bash
+cat > /opt/testapp/compose.yaml << EOF
+services:
+  db:
+    image: mariadb:10.11
+    container_name: testapp-db
+    restart: always
+    environment:
+      MARIADB_DATABASE: testdb
+      MARIADB_USER: testuser
+      MARIADB_PASSWORD: Password123
+      MARIADB_ROOT_PASSWORD: RootPassword123
+    volumes:
+      - db_data:/var/lib/mysql
+
+  web:
+    image: site:latest
+    container_name: testapp-web
+    restart: always
+    depends_on:
+      - db
+    ports:
+      - "8080:8000"
+    environment:
+      DB_TYPE: maria
+      DB_HOST: db
+      DB_NAME: testdb
+      DB_PORT: 3306
+      DB_USER: testuser
+      DB_PASS: Password123
+
+volumes:
+  db_data:
+EOF
+```
+```bash
+cd /opt/testapp && docker compose up -d
+```
+
 
 
 
