@@ -237,7 +237,7 @@ systemctl restart bind
 
 ---
 
-## 2. Развёртывание контроллера домена Samba DC на BR-SRV (`172.16.20.2`)
+## 2. Развёртывание контроллера домена Samba DC на BR-SRV 
 ```bash
 apt-get update && apt-get install -y task-samba-dc krb5-kinit samba-winbind-clients samba-client
 ```
