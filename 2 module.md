@@ -333,7 +333,57 @@ sudo cat /etc/hostname
 sudo grep root /etc/passwd
 sudo ls /root
 ```
+# Развёртывание веб-приложения на Apache и MariaDB на HQ-SRV (Модуль 2, Задание 7)
 
+## 1. Монтирование `Additional.iso` и проверка файлов
+
+```bash
+mkdir -p /mnt/iso
+mount /dev/sr0 /mnt/iso
+ls -la /mnt/iso/web
+```
+```bash
+apt-get update && apt-get install -y apache2 apache2-mod_php8.2 php8.2-mysqli mariadb-server
+```
+```bash
+systemctl enable --now mariadb httpd2
+```
+```bash
+mysql -u root << EOF
+CREATE DATABASE IF NOT EXISTS webdb CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS 'web'@'localhost' IDENTIFIED BY 'P@ssw0rd';
+ALTER USER 'web'@'localhost' IDENTIFIED BY 'P@ssw0rd';
+GRANT ALL PRIVILEGES ON webdb.* TO 'web'@'localhost';
+FLUSH PRIVILEGES;
+EOF
+```
+```bash
+mysql -u root webdb < /mnt/iso/web/dump.sql
+```
+```bash
+rm -f /var/www/html/index.html
+cp /mnt/iso/web/index.php /mnt/iso/web/logo.png /var/www/html/
+chown -R apache2:apache2 /var/www/html/
+```
+```bash
+cat > /var/www/html/index.php << 'EOF'
+<?php
+\$servername = "localhost";
+\$username = "web";
+\$password = "P@ssw0rd";
+\$dbname = "webdb";
+
+\$conn = new mysqli(servername, username, password, dbname);
+
+if (\$conn->connect_error) {
+    die("Connection failed: " . \$conn->connect_error);
+}
+EOF
+```
+```
+```bash
+systemctl restart httpd2
+```
 
 
 
