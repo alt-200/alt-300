@@ -286,13 +286,13 @@ samba-tool group listmembers hq
 samba-tool group listmembers hq
 wbinfo --name-to-sid=hq
 ```
+## 4. Ввод машины HQ-CLI в домен
+
+Задание полного имени хоста и установка пакетов SSSD / Kerberos / `sudo`:
 ```bash
 apt-get update && apt-get remove -y alterator-datetime
 apt-get install -y task-auth-ad-sssd sudo
 ```
-
-Ввод **HQ-CLI** в домен `au-team.irpo`:
-
 ```bash
 adcli join -v -D au-team.irpo -U Administrator
 ```
