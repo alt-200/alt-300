@@ -315,11 +315,12 @@ id
 Создание правила `/etc/sudoers.d/hq` для группы `hq` (указывается и символьное имя группы, и её SID `S-1-5-21-...-1103`):
 
 ```bash
-GROUP_SID=\$(id -G -n hquser1@au-team.irpo | tr ' ' '\n' | grep '\-1103@')
+control sudo public
 
 cat > /etc/sudoers.d/hq << EOF
 %hq@au-team.irpo ALL=(ALL) NOPASSWD: /bin/cat, /bin/grep, /usr/bin/id
-%\${GROUP_SID} ALL=(ALL) NOPASSWD: /bin/cat, /bin/grep, /usr/bin/id
+%hq ALL=(ALL) NOPASSWD: /bin/cat, /bin/grep, /usr/bin/id
+%#1109601108 ALL=(ALL) NOPASSWD: /bin/cat, /bin/grep, /usr/bin/id
 EOF
 
 chmod 0400 /etc/sudoers.d/hq
