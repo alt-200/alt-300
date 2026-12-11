@@ -219,6 +219,120 @@ EOF
 ```bash
 cd /opt/testapp && docker compose up -d
 ```
+# Настройка контроллера домена Samba DC и ввод HQ-CLI в домен (Модуль 2, Задание 1)
+
+## 1. Настройка DNS-пересылки на HQ-SRV 
+```bash
+nano /etc/bind/zone/db.au-team.irpo 
+_ldap._tcp.au-team.irpo.        IN SRV 0 100 389 br-srv.au-team.irpo.
+_kerberos._tcp.au-team.irpo.    IN SRV 0 100 88  br-srv.au-team.irpo.
+_kerberos._udp.au-team.irpo.    IN SRV 0 100 88  br-srv.au-team.irpo.
+_kpasswd._tcp.au-team.irpo.     IN SRV 0 100 464 br-srv.au-team.irpo.
+_kpasswd._udp.au-team.irpo.     IN SRV 0 100 464 br-srv.au-team.irpo.
+_msdcs.au-team.irpo.            IN NS  br-srv.au-team.irpo.
+```
+```bash
+systemctl restart bind
+```
+
+---
+
+## 2. Развёртывание контроллера домена Samba DC на BR-SRV (`172.16.20.2`)
+```bash
+apt-get update && apt-get install -y task-samba-dc krb5-kinit samba-winbind-clients samba-client
+```
+```bash
+rm -f /etc/samba/smb.conf /etc/krb5.conf
+rm -rf /var/lib/samba/private/*
+mkdir -p /var/lib/samba/sysvol
+```
+```bash
+samba-tool domain provision \
+  --realm=au-team.irpo \
+  --domain=au-team \
+  --adminpass="P@ssw0rd" \
+  --dns-backend=SAMBA_INTERNAL \
+  --option="dns forwarder = 192.168.100.2" \
+  --server-role=dc
+```
+```bash
+cp /var/lib/samba/private/krb5.conf /etc/krb5.conf
+echo "nameserver 127.0.0.1" > /etc/net/ifaces/ens5/resolv.conf
+systemctl restart network
+systemctl enable --now samba
+```
+
+---
+
+## 3. Политика паролей, создание пользователей `hquser1..5` и группы `hq` на BR-SRV
+
+Настройка политики паролей (минимальная длина — **8 символов**, блокировка после **5 неудачных попыток входа**):
+
+```bash
+samba-tool domain passwordsettings set --min-pwd-length=8
+samba-tool domain passwordsettings set --account-lockout-threshold=5
+```
+```bash
+samba-tool group add hq
+
+for i in 1 2 3 4 5; do
+  samba-tool user create hquser\$i 'P@ssw0rd'
+  samba-tool group addmembers hq hquser\$i
+done
+```
+```bash
+samba-tool group listmembers hq
+wbinfo --name-to-sid=hq
+```
+```bash
+apt-get update && apt-get remove -y alterator-datetime
+apt-get install -y task-auth-ad-sssd sudo
+```
+
+Ввод **HQ-CLI** в домен `au-team.irpo`:
+
+```bash
+adcli join -v -D au-team.irpo -U Administrator
+```
+```bash
+system-auth write ad au-team.irpo hq-cli AU-TEAM Administrator P@ssw0rd
+grep -q "pam_mkhomedir.so" /etc/pam.d/system-auth || echo "session optional pam_mkhomedir.so skel=/etc/skel umask=0077" >> /etc/pam.d/system-auth
+sed -i 's/^#*UsePAM.*/UsePAM yes/' /etc/openssh/sshd_config
+sed -i 's/^#*PasswordAuthentication.*/PasswordAuthentication yes/' /etc/openssh/sshd_config
+systemctl enable --now sssd
+systemctl restart sssd sshd
+```
+```bash
+control sudo public
+```
+```bash
+ssh hquser1@au-team.irpo@localhost
+```
+```bash
+id
+```
+
+Создание правила `/etc/sudoers.d/hq` для группы `hq` (указывается и символьное имя группы, и её SID `S-1-5-21-...-1103`):
+
+```bash
+GROUP_SID=\$(id -G -n hquser1@au-team.irpo | tr ' ' '\n' | grep '\-1103@')
+
+cat > /etc/sudoers.d/hq << EOF
+%hq@au-team.irpo ALL=(ALL) NOPASSWD: /bin/cat, /bin/grep, /usr/bin/id
+%\${GROUP_SID} ALL=(ALL) NOPASSWD: /bin/cat, /bin/grep, /usr/bin/id
+EOF
+
+chmod 0400 /etc/sudoers.d/hq
+visudo -c
+```
+```bash
+sudo -l
+sudo id
+sudo cat /etc/hostname
+sudo grep root /etc/passwd
+sudo ls /root
+```
+
 
 
 
