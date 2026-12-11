@@ -273,14 +273,12 @@ samba-tool domain passwordsettings set --min-pwd-length=8
 samba-tool domain passwordsettings set --account-lockout-threshold=5
 ```
 ```bash
-samba-tool user delete 'hquser$i'
+samba-tool group add hq
 
 for i in 1 2 3 4 5; do
   samba-tool user create hquser$i 'P@ssw0rd'
   samba-tool group addmembers hq hquser$i
 done
-
-samba-tool group listmembers hq
 ```
 ```bash
 samba-tool group listmembers hq
