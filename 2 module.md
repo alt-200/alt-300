@@ -317,11 +317,10 @@ id
 ```bash
 control sudo public
 
-cat > /etc/sudoers.d/hq << EOF
+nano /etc/sudoers.d/hq 
 %hq@au-team.irpo ALL=(ALL) NOPASSWD: /bin/cat, /bin/grep, /usr/bin/id
 %hq ALL=(ALL) NOPASSWD: /bin/cat, /bin/grep, /usr/bin/id
 %#1109601108 ALL=(ALL) NOPASSWD: /bin/cat, /bin/grep, /usr/bin/id
-EOF
 
 chmod 0400 /etc/sudoers.d/hq
 visudo -c
@@ -366,7 +365,7 @@ cp /mnt/iso/web/index.php /mnt/iso/web/logo.png /var/www/html/
 chown -R apache2:apache2 /var/www/html/
 ```
 ```bash
-cat > /var/www/html/index.php << 'EOF'
+nano /var/www/html/index.php 
 <?php
 \$servername = "localhost";
 \$username = "web";
@@ -378,8 +377,6 @@ cat > /var/www/html/index.php << 'EOF'
 if (\$conn->connect_error) {
     die("Connection failed: " . \$conn->connect_error);
 }
-EOF
-```
 ```
 ```bash
 systemctl restart httpd2
