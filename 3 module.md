@@ -163,7 +163,7 @@ ssh malexander@au-team.irpo@localhost
 ```
 # Настройка принт-сервера CUPS и виртуального PDF-принтера (Модуль 3, Задание 6)
 
-## 1. Установка и настройка сервера печати CUPS на HQ-SRV (`192.168.100.2`)
+## 1. Установка и настройка сервера печати CUPS на HQ-SRV 
 
 Установка службы печати `cups` и модуля виртуального PDF-принтера `cups-pdf`:
 
@@ -214,7 +214,7 @@ PDF_PPD=\$(lpinfo -m | grep -i "cups-pdf" | head -n 1 | awk '{print \$1}')
 lpadmin -p PDF-Printer -E -v cups-pdf:/ -m "\$PDF_PPD" -o printer-is-shared=true
 lpoptions -d PDF-Printer
 ```
-## 2. Подключение виртуального PDF-принтера на клиенте HQ-CLI (`192.168.200.2`)
+## 2. Подключение виртуального PDF-принтера на клиенте HQ-CLI 
 
 Установка пакета `cups` и запуск службы печати на клиенте:
 
@@ -226,6 +226,69 @@ systemctl enable --now cups
 lpadmin -p PDF-Printer -E -v ipp://192.168.100.2:631/printers/PDF-Printer
 lpoptions -d PDF-Printer
 ```
+# Настройка резервного копирования директории `/etc` с помощью UrBackup (Модуль 3, Задание 9)
+
+## 1. Подготовка директории `/backup` на узле хранения HQ-CLI (`192.168.200.2`)
+
+Создание каталога `/backup`, установка `nfs-server` и публикация директории для сервера управления **HQ-SRV** 
+
+```bash
+mkdir -p /backup
+chmod 777 /backup
+
+apt-get update && apt-get install -y nfs-server
+echo "/backup 192.168.100.2(rw,sync,no_subtree_check,no_root_squash)" >> /etc/exports
+exportfs -ra
+systemctl enable --now nfs-server
+```
+
+---
+
+## 2. Установка сервера управления и агента UrBackup на HQ-SRV 
+
+Установка пакетов `urbackup-server`, `urbackup-client` и утилит `nfs-utils`:
+
+```bash
+apt-get update && apt-get install -y urbackup-server urbackup-client nfs-utils
+```
+
+Подключение сетевого хранилища `/backup` с узла **HQ-CLI** (`192.168.200.2:/backup`) с параметрами `vers=4,nolock` и передача прав системному пользователю `urbackup`:
+
+```bash
+mkdir -p /backup
+echo "192.168.200.2:/backup /backup nfs defaults,_netdev,vers=4,nolock 0 0" >> /etc/fstab
+mount -a
+chown -R urbackup:urbackup /backup
+```
+```bash
+systemctl enable --now urbackup-server urbackup-client
+urbackupclientctl add-backupdir -d /etc
+ss -tulpn | grep 55414
+```
+
+---
+
+## 3. Настройка параметров, пользователей и плана бэкапа в веб-интерфейсе
+
+Открыть веб-консоль управления по адресу `http://192.168.100.2:55414` (с клиента **HQ-CLI**):
+
+1. **Настройка устройства хранения и защиты от вирусов-шифровальщиков:**
+   * Перейти в **Настройки -> Общие -> Сервер** и указать в поле **«Путь хранения резервных копий»** значение `/backup`, затем нажать **Сохранить**.
+   * В разделе **Настройки -> Права доступа** убедиться, что клиентам запрещено удалять и останавливать резервные копии.
+
+2. **Создание подразделения `irpo`:**
+   * В разделе **Настройки -> Группы** создать группу **`irpo`**.
+   * В настройках клиента `hq-srv.au-team.irpo` выбрать группу **`irpo`** (`Member of group`) и сохранить.
+
+3. **Создание учётной записи администратора `irpoadmin`:**
+   * В разделе **Настройки -> Пользователи** нажать **Создать**.
+   * Указать имя пользователя **`irpoadmin`**, пароль **`P@ssw0rd`**, права **Администратор** и сохранить.
+
+4. **Настройка плана и запуск резервного копирования `/etc`:**
+   * В разделе **Настройки -> Файловые бэкапы** (для клиента `hq-srv.au-team.irpo`) разблокировать и заполнить поле **«Каталоги по умолчанию для бэкапа»**: `/etc`, затем нажать **Сохранить**.
+   * Перейти на вкладку **Статус**, нажать на `hq-srv.au-team.irpo` и выбрать **Полный файловый бэкап**.
+
+
 
 
 
