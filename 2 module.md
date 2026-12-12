@@ -19,7 +19,7 @@ systemctl enable --now chronyd
 systemctl restart chronyd
 ```
 ---
-Выполнить на каждой из четырёх машин (`HQ-SRV`, `HQ-CLI`, `BR-RTR`, `BR-SRV`):
+Выполнить на каждой из четырёх машин (`HQ-SRV`, `HQ-CLI`, `BR-RTR`, `BR-SRV`, `HQ-RTR`):
 
 ```bash
 apt-get update && apt-get install -y chrony
