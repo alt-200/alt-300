@@ -129,7 +129,7 @@ ssh-keygen -t rsa -b 2048 -f ~/.ssh/id_rsa -N ""
 ```
 ```bash
 ssh-copy-id -p 2027 sshuser@192.168.100.2
-ssh-copy-id root@192.168.200.2
+ssh-copy-id user@192.168.200.2
 ssh-copy-id net_admin@192.168.100.1
 ssh-copy-id net_admin@172.16.10.1
 ```
