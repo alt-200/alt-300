@@ -288,6 +288,154 @@ ss -tulpn | grep 55414
 4. **Настройка плана и запуск резервного копирования `/etc`:**
    * В разделе **Настройки -> Файловые бэкапы** (для клиента `hq-srv.au-team.irpo`) разблокировать и заполнить поле **«Каталоги по умолчанию для бэкапа»**: `/etc`, затем нажать **Сохранить**.
    * Перейти на вкладку **Статус**, нажать на `hq-srv.au-team.irpo` и выбрать **Полный файловый бэкап**.
+# Настройка обратного прокси Nginx, web-аутентификации, центра сертификации и HTTPS (Модуль 3, Задания 2, 3 и 4)
+
+## 1. Настройка DNS-записей и центра сертификации на HQ-SRV (`192.168.100.2`)
+
+Добавление A-записей для сайтов `web.au-team.irpo` и `docker.au-team.irpo`, указывающих на внешний интерфейс маршрутизатора **ISP** (`172.16.1.1`):
+
+```bash
+cat >> /etc/bind/zone/db.au-team.irpo << EOF
+
+; Записи для обратного прокси на ISP
+web.au-team.irpo.       IN A    172.16.1.1
+docker.au-team.irpo.    IN A    172.16.1.1
+EOF
+
+systemctl restart bind
+```
+```bash
+mkdir -p /root/ca_tls && cd /root/ca_tls
+
+# Корневой сертификат ЦС
+openssl ecparam -genkey -name prime256v1 -out ca.key
+openssl req -x509 -new -key ca.key -sha256 -days 365 -out ca.crt \
+  -subj "/C=RU/ST=Yamalo-Nenets/L=Novy Urengoy/O=AU-TEAM/OU=IT/CN=AU-TEAM-CA"
+
+# Сертификат для web.au-team.irpo (30 дней)
+openssl ecparam -genkey -name prime256v1 -out web.key
+cat > web.ext << 'EOF'
+authorityKeyIdentifier=keyid,issuer
+basicConstraints=CA:FALSE
+keyUsage = digitalSignature, keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = @alt_names
+
+[alt_names]
+DNS.1 = web.au-team.irpo
+EOF
+openssl req -new -key web.key -sha256 -out web.csr \
+  -subj "/C=RU/ST=Yamalo-Nenets/L=Novy Urengoy/O=AU-TEAM/CN=web.au-team.irpo"
+openssl x509 -req -in web.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -out web.crt -days 30 -sha256 -extfile web.ext
+
+# Сертификат для docker.au-team.irpo (30 дней)
+openssl ecparam -genkey -name prime256v1 -out docker.key
+cat > docker.ext << 'EOF'
+authorityKeyIdentifier=keyid,issuer
+basicConstraints=CA:FALSE
+keyUsage = digitalSignature, keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = @alt_names
+
+[alt_names]
+DNS.1 = docker.au-team.irpo
+EOF
+openssl req -new -key docker.key -sha256 -out docker.csr \
+  -subj "/C=RU/ST=Yamalo-Nenets/L=Novy Urengoy/O=AU-TEAM/CN=docker.au-team.irpo"
+openssl x509 -req -in docker.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -out docker.crt -days 30 -sha256 -extfile docker.ext
+```
+```bash
+scp /root/ca_tls/ca.crt root@192.168.200.2:/tmp/ca.crt
+scp /root/ca_tls/ca.crt /root/ca_tls/web.crt /root/ca_tls/web.key /root/ca_tls/docker.crt /root/ca_tls/docker.key root@172.16.1.1:/tmp/
+```
+
+---
+
+## 2. Обеспечение доверия сертификату на клиенте HQ-CLI (`192.168.200.2`)
+
+Установка утилит управления сертификатами и импорт `ca.crt` в системное хранилище ALT Linux и базы профилей браузеров (`cert9.db`):
+
+```bash
+apt-get update && apt-get install -y ca-certificates nss-utils
+cp /tmp/ca.crt /etc/pki/ca-trust/source/anchors/au-team-ca.crt
+update-ca-trust
+
+find /home /root -name "cert9.db" 2>/dev/null | while read db; do
+  dir=(dirname "db")
+  certutil -D -n "AU-TEAM-CA" -d "sql:\$dir" 2>/dev/null
+  certutil -A -n "AU-TEAM-CA" -t "TC,C,T" -i /tmp/ca.crt -d "sql:\$dir"
+done
+```
+
+---
+
+## 3. Настройка обратного прокси Nginx, web-аутентификации и HTTPS на ISP (`172.16.1.1`)
+
+Установка веб-сервера `nginx`, утилиты генерации паролей `apache2-htpasswd` и создание учётной записи `WEB` с паролем `P@ssw0rd`:
+
+```bash
+apt-get update && apt-get install -y nginx apache2-htpasswd
+htpasswd -bc /etc/nginx/.htpasswd WEB 'P@ssw0rd'
+chmod 640 /etc/nginx/.htpasswd
+chown root:_nginx /etc/nginx/.htpasswd
+```
+```bash
+mkdir -p /etc/nginx/ssl /etc/nginx/sites-enabled.d
+mv -f /tmp/ca.crt /tmp/web.crt /tmp/web.key /tmp/docker.crt /tmp/docker.key /etc/nginx/ssl/
+chmod 600 /etc/nginx/ssl/*.key
+```
+```bash
+cat > /etc/nginx/sites-enabled.d/proxy.conf << 'EOF'
+server {
+    listen 80;
+    server_name web.au-team.irpo docker.au-team.irpo;
+    return 301 https://hostrequest_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name web.au-team.irpo;
+
+    ssl_certificate /etc/nginx/ssl/web.crt;
+    ssl_certificate_key /etc/nginx/ssl/web.key;
+
+    location / {
+        auth_basic "Restricted Content";
+        auth_basic_user_file /etc/nginx/.htpasswd;
+
+        proxy_pass http://172.16.1.2:8080;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
+
+server {
+    listen 443 ssl;
+    server_name docker.au-team.irpo;
+
+    ssl_certificate /etc/nginx/ssl/docker.crt;
+    ssl_certificate_key /etc/nginx/ssl/docker.key;
+
+    location / {
+        proxy_pass http://172.16.2.2:8080;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
+EOF
+
+grep -q "sites-enabled.d" /etc/nginx/nginx.conf || sed -i '/http {/a \    include /etc/nginx/sites-enabled.d/*.conf;' /etc/nginx/nginx.conf
+nginx -t && systemctl enable --now nginx && systemctl restart nginx
+```
+
+
+
 
 
 
