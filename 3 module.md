@@ -88,59 +88,56 @@ find /mnt/iso -iname "users.csv" -exec cp {} /root/import/users.csv \;
 ```bash
 cat > /root/import/import.sh << 'EOF'
 #!/bin/bash
-CSV_FILE="\${1:-/root/import/users.csv}"
+CSV_FILE="${1:-/root/import/users.csv}"
 
-tail -n +2 "\$CSV_FILE" | tr -d \('\r' \vert{}\) while IFS=';' read -r fname lname role phone ou street zip city country password; do
-  [ -z "\$fname" ] && continue
+tail -n +2 "$CSV_FILE" | tr -d '\r' | while IFS=';' read -r fname lname role phone ou street zip city country password; do
+  [ -z "$fname" ] && continue
 
-  first_char=(echo "{fname:0:1}" | tr '[:upper:]' '[:lower:]')
-  last_clean=(echo "lname" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9')
-  username="\({first_char}\){last_clean}"
+  first_char=$(echo "${fname:0:1}" | tr '[:upper:]' '[:lower:]')
+  last_clean=$(echo "$lname" | tr '[:upper:]' '[:lower:]' | tr -cd 'a-z0-9')
+  username="${first_char}${last_clean}"
 
-  # Пропускаем пользователя, если он уже существует в домене
-  if samba-tool user show "\$username" >/dev/null 2>&1; then
+  if samba-tool user show "$username" >/dev/null 2>&1; then
     continue
   fi
 
-  # Создаём подразделение OU (с поддержкой пробелов в названии)
-  if [ -n "\$ou" ]; then
-    samba-tool ou create "OU=\$ou" >/dev/null 2>&1
-    samba-tool user create "username" "password" \
-      --given-name="\$fname" \
-      --surname="\$lname" \
-      --job-title="\$role" \
-      --department="\$ou" \
-      --telephone-number="\$phone" \
-      --userou="OU=\$ou"
+  if [ -n "$ou" ]; then
+    samba-tool ou create "OU=$ou" >/dev/null 2>&1
+    samba-tool user create "$username" "$password" \
+      --given-name="$fname" \
+      --surname="$lname" \
+      --job-title="$role" \
+      --department="$ou" \
+      --telephone-number="$phone" \
+      --userou="OU=$ou"
   else
-    samba-tool user create "username" "password" \
-      --given-name="\$fname" \
-      --surname="\$lname" \
-      --job-title="\$role" \
-      --telephone-number="\$phone"
+    samba-tool user create "$username" "$password" \
+      --given-name="$fname" \
+      --surname="$lname" \
+      --job-title="$role" \
+      --telephone-number="$phone"
   fi
 
-  # Заполнение адресных атрибутов в базе Samba LDAP
-  user_dn=\$(samba-tool user show "\$username" 2>/dev/null | grep "^dn:" | cut -d' ' -f2-)
-  if [ -n "\$user_dn" ]; then
+  user_dn=$(samba-tool user show "$username" 2>/dev/null | grep "^dn:" | cut -d' ' -f2-)
+  if [ -n "$user_dn" ]; then
     ldbmodify -H /var/lib/samba/private/sam.ldb << LDIF >/dev/null 2>&1
-dn: \$user_dn
+dn: $user_dn
 changetype: modify
 replace: streetAddress
-streetAddress: \$street
+streetAddress: $street
 -
 replace: postalCode
-postalCode: \$zip
+postalCode: $zip
 -
 replace: l
-l: \$city
+l: $city
 -
 replace: co
-co: \$country
+co: $country
 LDIF
   fi
 
-  echo "Импортирован: username (fname lname) -> OU=ou"
+  echo "Импортирован: $username ($fname $lname) -> OU=$ou"
 done
 EOF
 
