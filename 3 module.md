@@ -433,6 +433,102 @@ EOF
 grep -q "sites-enabled.d" /etc/nginx/nginx.conf || sed -i '/http {/a \    include /etc/nginx/sites-enabled.d/*.conf;' /etc/nginx/nginx.conf
 nginx -t && systemctl enable --now nginx && systemctl restart nginx
 ```
+# Настройка обратного прокси-сервера и web-аутентификации на ISP (Модуль 3, Задания 2 и 3)
+
+## 1. Добавление DNS-записей для сайтов на HQ-SRV (`192.168.100.2`)
+
+Добавление A-записей для `web.au-team.irpo` и `docker.au-team.irpo`, указывающих на внешний интерфейс маршрутизатора **ISP** (`172.16.1.1`):
+
+```bash
+cat >> /etc/bind/zone/db.au-team.irpo << EOF
+
+; Записи для обратного прокси на ISP
+web.au-team.irpo.       IN A    172.16.1.1
+docker.au-team.irpo.    IN A    172.16.1.1
+EOF
+
+systemctl restart bind
+```
+
+---
+
+## 2. Установка Nginx и создание учётной записи для web-аутентификации на ISP (`172.16.1.1`)
+
+Установка веб-сервера `nginx` и утилиты генерации паролей `apache2-htpasswd`:
+
+```bash
+apt-get update && apt-get install -y nginx apache2-htpasswd
+```
+
+Создание файла паролей `/etc/nginx/.htpasswd` для пользователя `WEB` с паролем `P@ssw0rd` и назначение прав для системной группы `_nginx`:
+
+```bash
+htpasswd -bc /etc/nginx/.htpasswd WEB 'P@ssw0rd'
+chmod 640 /etc/nginx/.htpasswd
+chown root:_nginx /etc/nginx/.htpasswd
+```
+
+---
+
+## 3. Настройка виртуальных хостов обратного прокси на ISP
+
+Создание конфигурации `/etc/nginx/sites-enabled.d/proxy.conf` для проксирования запросов к веб-приложению на **HQ-SRV** (`http://172.16.1.2:8080`, с обязательной базовой аутентификацией) и приложению `testapp` на **BR-SRV** (`http://172.16.2.2:8080`):
+
+```bash
+mkdir -p /etc/nginx/sites-enabled.d
+
+cat > /etc/nginx/sites-enabled.d/proxy.conf << 'EOF'
+server {
+    listen 80;
+    server_name web.au-team.irpo;
+
+    location / {
+        auth_basic "Restricted Content";
+        auth_basic_user_file /etc/nginx/.htpasswd;
+
+        proxy_pass http://172.16.1.2:8080;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    }
+}
+
+server {
+    listen 80;
+    server_name docker.au-team.irpo;
+
+    location / {
+        proxy_pass http://172.16.2.2:8080;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+    }
+}
+EOF
+```
+
+Подключение директории `sites-enabled.d` в основной файл `/etc/nginx/nginx.conf`, проверка синтаксиса и запуск службы:
+
+```bash
+grep -q "sites-enabled.d" /etc/nginx/nginx.conf || sed -i '/http {/a \    include /etc/nginx/sites-enabled.d/*.conf;' /etc/nginx/nginx.conf
+nginx -t
+systemctl enable --now nginx
+systemctl restart nginx
+```
+
+---
+
+## 4. Проверка работы на клиенте HQ-CLI
+
+Проверка запроса без аутентификации (код `401 Unauthorized`), входа с логином `WEB` и паролем `P@ssw0rd` (код `200 OK`) и доступа к приложению `testapp`:
+
+```bash
+DOM="au-team.irpo"
+
+curl -I "http://web.\$DOM"
+curl -I -u WEB:P@ssw0rd "http://web.\$DOM"
+curl -s "http://docker.\$DOM" | head -n 5
+```
 
 
 
