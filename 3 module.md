@@ -488,7 +488,7 @@ cat > /etc/nginx/sites-enabled.d/proxy.conf << 'EOF'
 server {
     listen 80;
     server_name web.au-team.irpo docker.au-team.irpo;
-    return 301 https://hostrequest_uri;
+    return 301 https://$host$request_uri;
 }
 
 server {
@@ -503,9 +503,9 @@ server {
         auth_basic_user_file /etc/nginx/.htpasswd;
 
         proxy_pass http://172.16.1.2:8080;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto https;
     }
 }
@@ -519,9 +519,9 @@ server {
 
     location / {
         proxy_pass http://172.16.2.2:8080;
-        proxy_set_header Host \$host;
-        proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto https;
     }
 }
