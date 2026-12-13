@@ -45,9 +45,7 @@ systemctl restart fail2ban
 fail2ban-client status sshd
 ```
 # Инвентаризация машин HQ-SRV и HQ-CLI через Ansible (Модуль 3, Задание 7)
-
-## 1. Подготовка директории для отчётов и копирование шаблона из `Additional.iso` на BR-SRV
-
+## BR-SRV
 ```bash
 mkdir -p /mnt/iso /etc/ansible/PC-INFO
 mount /dev/sr0 /mnt/iso 2>/dev/null
@@ -69,17 +67,8 @@ cat > /etc/ansible/pc_info.yml << 'EOF'
           IP_Address: {{ ansible_default_ipv4.address }}
 EOF
 ```
-```bash
-ansible-playbook /etc/ansible/pc_info.yml
-ls -la /etc/ansible/PC-INFO/
-cat /etc/ansible/PC-INFO/*
-```
 # Массовый импорт пользователей из Users.csv в домен au-team.irpo (Модуль 3, Задание 1)
-
-## 1. Копирование файла `Users.csv` из образа `Additional.iso` на BR-SRV
-
-Монтирование образа `Additional.iso` и копирование файла с данными пользователей в рабочую директорию `/root/import`:
-
+## BR-SRV
 ```bash
 mkdir -p /mnt/iso /root/import
 mount /dev/sr0 /mnt/iso 2>/dev/null
@@ -147,32 +136,11 @@ chmod +x /root/import/import.sh
 cd /root/import
 ./import.sh users.csv
 ```
-```bash
-samba-tool user list | wc -l
-samba-tool user show malexander
-samba-tool user show mgilliam
-```
-## 4. Проверка входа импортированных пользователей на HQ-CLI
-
-На **HQ-CLI** проверьте видимость пользователей в домене и вход по паролю (`P@ssw0rd1`):
-
-```bash
-id malexander@au-team.irpo
-id mgilliam@au-team.irpo
-ssh malexander@au-team.irpo@localhost
-```
 # Настройка принт-сервера CUPS и виртуального PDF-принтера (Модуль 3, Задание 6)
-
-## 1. Установка и настройка сервера печати CUPS на HQ-SRV 
-
-Установка службы печати `cups` и модуля виртуального PDF-принтера `cups-pdf`:
-
+HQ-SRV
 ```bash
 apt-get update && apt-get install -y cups cups-pdf
 ```
-
-Настройка сетевого доступа в `/etc/cups/cupsd.conf` для приёма заданий печати из сети центрального офиса:
-
 ```bash
 cp /etc/cups/cupsd.conf /etc/cups/cupsd.conf.bak
 
@@ -214,10 +182,7 @@ PDF_PPD=\$(lpinfo -m | grep -i "cups-pdf" | head -n 1 | awk '{print \$1}')
 lpadmin -p PDF-Printer -E -v cups-pdf:/ -m "\$PDF_PPD" -o printer-is-shared=true
 lpoptions -d PDF-Printer
 ```
-## 2. Подключение виртуального PDF-принтера на клиенте HQ-CLI 
-
-Установка пакета `cups` и запуск службы печати на клиенте:
-
+## HQ-CLI
 ```bash
 apt-get update && apt-get install -y cups
 systemctl enable --now cups
@@ -227,11 +192,7 @@ lpadmin -p PDF-Printer -E -v ipp://192.168.100.2:631/printers/PDF-Printer
 lpoptions -d PDF-Printer
 ```
 # Настройка резервного копирования директории `/etc` с помощью UrBackup (Модуль 3, Задание 9)
-
-## 1. Подготовка директории `/backup` на узле хранения HQ-CLI (`192.168.200.2`)
-
-Создание каталога `/backup`, установка `nfs-server` и публикация директории для сервера управления **HQ-SRV** 
-
+## HQ-CLI
 ```bash
 mkdir -p /backup
 chmod 777 /backup
@@ -241,19 +202,10 @@ echo "/backup 192.168.100.2(rw,sync,no_subtree_check,no_root_squash)" >> /etc/ex
 exportfs -ra
 systemctl enable --now nfs-server
 ```
-
----
-
-## 2. Установка сервера управления и агента UrBackup на HQ-SRV 
-
-Установка пакетов `urbackup-server`, `urbackup-client` и утилит `nfs-utils`:
-
+## HQ-SRV
 ```bash
 apt-get update && apt-get install -y urbackup-server urbackup-client nfs-utils
 ```
-
-Подключение сетевого хранилища `/backup` с узла **HQ-CLI** (`192.168.200.2:/backup`) с параметрами `vers=4,nolock` и передача прав системному пользователю `urbackup`:
-
 ```bash
 mkdir -p /backup
 echo "192.168.200.2:/backup /backup nfs defaults,_netdev,vers=4,nolock 0 0" >> /etc/fstab
@@ -340,7 +292,7 @@ openssl x509 -req -in docker.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
 scp /root/ca_tls/ca.crt root@192.168.200.2:/tmp/ca.crt
 scp /root/ca_tls/ca.crt /root/ca_tls/web.crt /root/ca_tls/web.key /root/ca_tls/docker.crt /root/ca_tls/docker.key root@172.16.1.1:/tmp/
 ```
-HQ-CLI
+№№ HQ-CLI
 ```bash
 apt-get update && apt-get install -y ca-certificates nss-utils
 cp /tmp/ca.crt /etc/pki/ca-trust/source/anchors/au-team-ca.crt
