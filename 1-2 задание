@@ -1,0 +1,61 @@
+ 1  mkdir -p /etc/net/ifaces/ens33
+    2  echo -e "TYPE=eth\nBOOTPROTO=static\nDISABLED=no" > /etc/net/ifaces/ens33/options
+    3  echo "192.168.10.112/24" > /etc/net/ifaces/ens33/ipv4address
+    4  systemctl restart network
+    5  ip link set ens37 up
+    6  dhcpcd ens37
+    7  apt-get update
+    8  apt-get install -y xinetd tftp-server nfs-server rpcbind control alterator-netinst dhcp-server syslinux ahttpd alterator-fbi alterator-dhcp vsftpd
+10  sed -i 's/^\s*only_from/# only_from/' /etc/xinetd.conf
+   11  sed -i 's/disable\s*=\s*yes/disable = no/' /etc/xinetd.d/tftp
+   12  systemctl enable --now xinetd
+   13  echo "/srv/public -ro,insecure,no_subtree_check,fsid=1 *" > /etc/exports
+   14  exportfs -ra
+   15  control rpcbind server
+systemctl enable --now vsftpd
+   16  systemctl enable --now nfs-server
+   17  systemctl enable --now alteratord ahttpd
+dd if=/dev/sr0 of=/var/tmp/alt-server-11.iso bs=4M status=progress
+mount -o loop /var/tmp/alt-server-11.iso /mnt
+mkdir -p /srv/public/metadata
+cp /mnt/Metadata/* /srv/public/metadata/
+umount /mnt
+nano /srv/public/metadata/autoinstall.scm
+; Язык и раскладка клавиатуры
+("/sysconfig-base/language" action "write" lang ("ru_RU"))
+("/sysconfig-base/kbd" language ("ru_RU") action "write" layout "ctrl_shift_toggle")
+
+; Часовой пояс Екатеринбург, системные часы в UTC
+("/datetime-installer" action "write" commit #t name "RU" zone "Asia/Yekaterinburg" utc #t)
+
+; Автоматическая разметка диска по профилю server из vm-profile.scm
+("/evms/control" action "write" control open installer #t)
+("/evms/control" action "write" control update)
+("/evms/profiles/server" action apply commit #f clearall #t exclude ())
+("/evms/control" action "write" control commit)
+("/evms/control" action "write" control close)
+
+; Установка базовой системы пакетов (без лишних групп, чтобы избежать ошибки "пакет не найден")
+("pkg-install-init" action "write")
+("/pkg-install" action "write" lists "" auto #t)
+("/preinstall" action "write")
+
+; Установка загрузчика GRUB на первый диск (режим BIOS)
+("/grub" action "write" device "/dev/sda" passwd #f passwd_1 "*" passwd_2 "*")
+
+; Настройка сети по DHCP на интерфейсе ens33 (стандарт для VMware)
+("/net-eth" action "write" reset #t)
+("/net-eth" action "write" name "ens33" ipv "4" configuration "dhcp" default "" search "" dns "" computer_name "alt-node" ipv_enabled #t)
+("/net-eth" action "write" commit #t)
+
+; Пароль суперпользователя root (123) и создание пользователя user (123)
+("/root/change_password" passwd_2 "123" passwd_1 "123")
+("/users/create_account" new_name "user" gecos "User" allow_su #t auto #f passwd_1 "123" passwd_2 "123" autologin #f)
+nano /srv/public/metadata/vm-profile.scm
+((server
+  (title . "Setup for server")
+  (action . trivial)
+  (actiondata
+    ("swap" (size 2048000 . 2048000) (fsim . "SWAPFS") (methods plain))
+    ("/"    (size 16384000 . 16384000) (fsim . "Ext4")   (methods plain))
+    ("/var" (size 4096000 . #t)        (fsim . "Ext4")   (methods plain)))))
